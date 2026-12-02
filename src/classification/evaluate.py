@@ -139,6 +139,16 @@ def plot_roc_pr_curves(
 def format_metrics_table(results: dict[str, dict[str, float]]) -> pd.DataFrame:
     """Convert multiple model metric dictionaries into a comparison DataFrame."""
     df = pd.DataFrame.from_dict(results, orient="index")
-    columns_order = ["accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"]
+    columns_order = [
+        "accuracy",
+        "precision",
+        "recall",
+        "f1",
+        "roc_auc",
+        "pr_auc",
+        "cv_f1",
+        "fit_seconds",
+    ]
     available_cols = [c for c in columns_order if c in df.columns]
-    return df[available_cols].round(4)
+    extra_cols = [c for c in df.columns if c not in available_cols]
+    return df[available_cols + extra_cols].round(4)
