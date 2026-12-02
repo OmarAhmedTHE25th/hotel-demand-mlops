@@ -1,0 +1,29 @@
+{
+  "logistic_regression": {
+    "best_cv_f1": 0.5893,
+    "n_trials": 10,
+    "best_params": {
+      "C": 2.1368329072358767,
+      "solver": "lbfgs"
+    }
+  },
+  "random_forest": {
+    "best_cv_f1": 0.6682,
+    "n_trials": 5,
+    "best_params": {
+      "n_estimators": 250,
+      "max_depth": 29,
+      "min_samples_split": 15
+    }
+  },
+  "xgboost": {
+    "best_cv_f1": 0.6767,
+    "n_trials": 5,
+    "best_params": {
+      "n_estimators": 250,
+      "max_depth": 10,
+      "learning_rate": 0.1205712628744377,
+      "subsample": 0.7993292420985183
+    }
+  }
+}

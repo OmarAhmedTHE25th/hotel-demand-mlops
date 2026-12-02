@@ -1,0 +1,4 @@
+,accuracy,precision,recall,f1,roc_auc,pr_auc,cv_f1,fit_seconds
+logistic_regression_tuned,0.7815,0.6724,0.5397,0.5988,0.8415,0.6789,0.5893,1.8056
+random_forest_tuned,0.8203,0.7488,0.6092,0.6719,0.891,0.7843,0.6682,8.6765
+xgboost_tuned,0.8198,0.7209,0.6579,0.688,0.8934,0.786,0.6767,8.3141
