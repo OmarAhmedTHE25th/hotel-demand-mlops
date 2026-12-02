@@ -1,9 +1,12 @@
 """Training workflows for baseline classification models."""
 
 from pathlib import Path
+from time import perf_counter
 from typing import Any, Dict, Optional
 import joblib
 import pandas as pd
+from sklearn.base import clone
+from sklearn.model_selection import cross_val_score
 
 from src.classification.evaluate import (
     compute_classification_metrics,
@@ -50,7 +53,14 @@ def train_baseline_classification(
 
     for name, model in models.items():
         print(f"Training baseline: {name}...")
+        cv_f1 = float(
+            cross_val_score(
+                clone(model), X_train_trans, y_train, cv=3, scoring="f1", n_jobs=-1
+            ).mean()
+        )
+        started = perf_counter()
         model.fit(X_train_trans, y_train)
+        fit_seconds = perf_counter() - started
 
         y_pred = model.predict(X_val_trans)
         y_prob = None
@@ -58,6 +68,8 @@ def train_baseline_classification(
             y_prob = model.predict_proba(X_val_trans)[:, 1]
 
         metrics = compute_classification_metrics(y_val, y_pred, y_prob)
+        metrics["cv_f1"] = cv_f1
+        metrics["fit_seconds"] = fit_seconds
         results[f"{name}_baseline"] = metrics
 
         plot_confusion_matrix(
