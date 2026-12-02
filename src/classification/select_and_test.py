@@ -32,7 +32,9 @@ def evaluate_final_classification(config: Optional[Dict[str, Any]] = None) -> pd
 
     df_base = pd.read_csv(baseline_csv, index_col=0)
     df_tuned = pd.read_csv(tuned_csv, index_col=0)
-    comparison = pd.concat([df_base, df_tuned]).sort_values(by="roc_auc", ascending=False)
+    combined = pd.concat([df_base, df_tuned])
+    sort_keys = [col for col in ["roc_auc", "pr_auc", "f1"] if col in combined.columns]
+    comparison = combined.sort_values(by=sort_keys, ascending=False)
 
     print("\n=== All Classification Models (Validation Performance) ===")
     print(comparison.to_string())
