@@ -1,38 +1,32 @@
 """Command-line entry point for the CSE382 project."""
 
 import argparse
-import json
+import sys
 from pathlib import Path
 from typing import Optional, Sequence
-
 import joblib
-import numpy as np
 import pandas as pd
-from src.regression.train import train_regression, tune_regression
-from src.regression.models import REGRESSION_MODELS
+from src.classification.select_and_test import evaluate_final_classification
 from src.classification.train import train_baseline_classification
 from src.clustering.models import CLUSTERING_ALGORITHMS
 from src.clustering.train import optimize_clustering, train_baseline_clustering
-from src.tuning.classification import tune_classification
 from src.data.cleaning import clean_data
 from src.data.eda import run_eda
 from src.data.loader import load_config, load_h2
+from src.evaluation.regression_eval import evaluate_regression_test
 from src.features.dim_reduction import run_dim_reduction_experiments
 from src.features.feature_sets import (
-    REGRESSION_FEATURES,
     get_features,
     print_feature_report,
 )
-from src.preprocessing.pipeline import build_preprocessor
-from src.preprocessing.splits import split_classification, split_regression
-from src.classification.select_and_test import evaluate_final_classification
-from src.evaluation.regression_eval import evaluate_regression_test
 from src.inference.predictor import run_prediction_cli
 from src.inference.reporting import show_project_summary
-from src.preprocessing.pipeline import (
-    HIGH_CARDINALITY_CATEGORICALS,
-    LOW_CARDINALITY_CATEGORICALS,
-)
+from src.preprocessing.pipeline import build_preprocessor
+from src.preprocessing.splits import split_classification, split_regression
+from src.regression.models import REGRESSION_MODELS
+from src.regression.train import train_regression, tune_regression
+from src.tuning.classification import tune_classification
+
 
 def analyze_data() -> None:
     """Load the hotel booking data and print a basic dataset summary."""
@@ -329,6 +323,10 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> None:
     """Parse command-line arguments and run the selected command."""
     parser = build_parser()
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        argv = ["gui"]
     args = parser.parse_args(argv)
     if args.command in {"split", "preprocess"}:
         args.handler(args.task)

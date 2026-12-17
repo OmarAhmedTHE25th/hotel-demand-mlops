@@ -1,7 +1,7 @@
 algorithm,configuration,hyperparameters,n_samples,n_clusters,inertia,silhouette,davies_bouldin,calinski_harabasz,fit_seconds,sample_strategy
-kmeans,baseline,"{""init"": ""k-means++"", ""n_clusters"": 5, ""n_init"": 10}",53043,5,355680.09750502976,0.21570312475663886,1.3600393487725175,8765.787139429804,0.9921711999922991,full_dataset_n=53043
-kmeans,optimized,"{""init"": ""k-means++"", ""n_clusters"": 6, ""n_init"": 20}",53043,6,317177.7943031809,0.22506427702637838,1.205712508434073,9151.381645246995,1.297463200025959,full_dataset_n=53043
-agglomerative,baseline,"{""linkage"": ""ward"", ""n_clusters"": 5}",5000,5,,0.21390368159085865,1.3630124257811538,859.0176849977454,0.9798410999937914,stratified_sample_n=5000_by_MarketSegment
-agglomerative,optimized,"{""linkage"": ""average"", ""n_clusters"": 3}",5000,3,,0.6247567372000725,0.491539959518596,228.94383903146132,1.0094709999975748,stratified_sample_n=5000_by_MarketSegment
-gmm,baseline,"{""covariance_type"": ""full"", ""n_components"": 5, ""n_init"": 3}",53043,5,,0.041594697071149156,2.931781640973882,1920.913048795751,7.103741099999752,full_dataset_n=53043
-gmm,optimized,"{""covariance_type"": ""tied"", ""n_components"": 4, ""n_init"": 3}",53043,4,,0.25264841540478994,1.2421981227393561,5908.10505585867,3.9608875999983866,full_dataset_n=53043
+kmeans,baseline,"{""init"": ""k-means++"", ""n_clusters"": 5, ""n_init"": 10}",53043,5,355680.0975050305,0.21570312475663886,1.3600393487725175,8765.787139429804,4.306199299986474,full_dataset_n=53043
+kmeans,optimized,"{""init"": ""k-means++"", ""n_clusters"": 6, ""n_init"": 20}",53043,6,317177.79430318077,0.22506427702637838,1.205712508434073,9151.381645246995,1.2518559000018286,full_dataset_n=53043
+agglomerative,baseline,"{""linkage"": ""ward"", ""n_clusters"": 5}",5000,5,,0.21390368159085865,1.3630124257811538,859.0176849977454,0.6479373000038322,stratified_sample_n=5000_by_MarketSegment
+agglomerative,optimized,"{""linkage"": ""average"", ""n_clusters"": 3}",5000,3,,0.6247567372000725,0.491539959518596,228.94383903146132,0.6805652000039117,stratified_sample_n=5000_by_MarketSegment
+gmm,baseline,"{""covariance_type"": ""full"", ""n_components"": 5, ""n_init"": 3}",53043,5,,0.041594697071149156,2.931781640973882,1920.913048795751,6.831405900011305,full_dataset_n=53043
+gmm,optimized,"{""covariance_type"": ""tied"", ""n_components"": 4, ""n_init"": 3}",53043,4,,0.25264841540478994,1.2421981227393561,5908.10505585867,4.257909200008726,full_dataset_n=53043

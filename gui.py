@@ -8,7 +8,7 @@ import sys
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import scrolledtext, ttk
+from tkinter import filedialog, scrolledtext, ttk
 from typing import List, Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -33,13 +33,37 @@ class HotelDemandGUI:
         container = ttk.Frame(self.root, padding=10)
         container.pack(fill=tk.BOTH, expand=True)
 
-        # Left column: controls
-        left = ttk.Frame(container, width=290)
+        # Left column: scrollable controls
+        left = ttk.Frame(container, width=310)
         left.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 10))
         left.pack_propagate(False)
 
+        controls_canvas = tk.Canvas(left, highlightthickness=0, width=290)
+        controls_scrollbar = ttk.Scrollbar(
+            left, orient=tk.VERTICAL, command=controls_canvas.yview
+        )
+        controls_canvas.configure(yscrollcommand=controls_scrollbar.set)
+        controls_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        controls_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        controls = ttk.Frame(controls_canvas)
+        controls_window = controls_canvas.create_window(
+            (0, 0), window=controls, anchor=tk.NW
+        )
+        controls.bind(
+            "<Configure>",
+            lambda _event: controls_canvas.configure(
+                scrollregion=controls_canvas.bbox("all")
+            ),
+        )
+        controls_canvas.bind(
+            "<Configure>",
+            lambda event: controls_canvas.itemconfigure(
+                controls_window, width=event.width
+            ),
+        )
+
         # 1. Data & EDA
-        data_frame = ttk.LabelFrame(left, text="1. Data & EDA", padding=8)
+        data_frame = ttk.LabelFrame(controls, text="1. Data & EDA", padding=8)
         data_frame.pack(fill=tk.X, pady=(0, 8))
         self._add_cmd_button(data_frame, "Analyze Dataset", ["analyze"])
         self._add_cmd_button(data_frame, "Run EDA", ["eda"])
@@ -47,7 +71,7 @@ class HotelDemandGUI:
         self._add_cmd_button(data_frame, "Show Feature Report", ["features"])
 
         # 2. Supervised Tasks (Classification / Regression)
-        sup_frame = ttk.LabelFrame(left, text="2. Supervised Tasks", padding=8)
+        sup_frame = ttk.LabelFrame(controls, text="2. Supervised Tasks", padding=8)
         sup_frame.pack(fill=tk.X, pady=(0, 8))
 
         task_row = ttk.Frame(sup_frame)
@@ -80,8 +104,20 @@ class HotelDemandGUI:
         )
 
         # 3. Clustering
-        cluster_frame = ttk.LabelFrame(left, text="3. Clustering", padding=8)
+        cluster_frame = ttk.LabelFrame(controls, text="3. Clustering", padding=8)
         cluster_frame.pack(fill=tk.X, pady=(0, 8))
+
+        algorithm_row = ttk.Frame(cluster_frame)
+        algorithm_row.pack(fill=tk.X, pady=(0, 6))
+        ttk.Label(algorithm_row, text="Algorithm:").pack(side=tk.LEFT)
+        self.cluster_algorithm_var = tk.StringVar(value="kmeans")
+        ttk.Combobox(
+            algorithm_row,
+            textvariable=self.cluster_algorithm_var,
+            values=("kmeans", "agglomerative", "gmm"),
+            state="readonly",
+            width=16,
+        ).pack(side=tk.RIGHT)
 
         k_row = ttk.Frame(cluster_frame)
         k_row.pack(fill=tk.X, pady=(0, 6))
@@ -94,15 +130,62 @@ class HotelDemandGUI:
         self._add_cmd_button(
             cluster_frame, "Preprocess Clustering", ["preprocess", "--task", "clustering"]
         )
+        self.optimize_clustering_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            cluster_frame,
+            text="Optimize configuration",
+            variable=self.optimize_clustering_var,
+        ).pack(anchor=tk.W, pady=(0, 4))
+
         self._add_cmd_button(
             cluster_frame,
-            "Run K-Means",
+            "Run Clustering",
             lambda: [
                 "cluster",
                 "--algorithm",
-                "kmeans",
+                self.cluster_algorithm_var.get(),
                 "--clusters",
                 str(self.clusters_var.get()),
+            ]
+            + (["--optimize"] if self.optimize_clustering_var.get() else []),
+        )
+
+        # 4. Live inference
+        inference_frame = ttk.LabelFrame(controls, text="4. Live Inference", padding=8)
+        inference_frame.pack(fill=tk.X, pady=(0, 8))
+
+        inference_task_row = ttk.Frame(inference_frame)
+        inference_task_row.pack(fill=tk.X, pady=(0, 6))
+        ttk.Label(inference_task_row, text="Task:").pack(side=tk.LEFT)
+        self.inference_task_var = tk.StringVar(value="regression")
+        ttk.Combobox(
+            inference_task_row,
+            textvariable=self.inference_task_var,
+            values=("regression", "classification", "clustering"),
+            state="readonly",
+            width=16,
+        ).pack(side=tk.RIGHT)
+
+        booking_row = ttk.Frame(inference_frame)
+        booking_row.pack(fill=tk.X, pady=(0, 6))
+        self.booking_path_var = tk.StringVar(
+            value=str(PROJECT_ROOT / "sample_booking.json")
+        )
+        ttk.Entry(booking_row, textvariable=self.booking_path_var).pack(
+            side=tk.LEFT, fill=tk.X, expand=True
+        )
+        ttk.Button(
+            booking_row, text="Browse", command=self._browse_booking
+        ).pack(side=tk.RIGHT, padx=(4, 0))
+        self._add_cmd_button(
+            inference_frame,
+            "Predict Booking",
+            lambda: [
+                "predict",
+                "--task",
+                self.inference_task_var.get(),
+                "--json",
+                self.booking_path_var.get(),
             ],
         )
 
@@ -156,6 +239,15 @@ class HotelDemandGUI:
         self.output_box.configure(state=tk.NORMAL)
         self.output_box.delete("1.0", tk.END)
         self.output_box.configure(state=tk.DISABLED)
+
+    def _browse_booking(self) -> None:
+        selected_path = filedialog.askopenfilename(
+            title="Select booking JSON",
+            initialdir=str(PROJECT_ROOT),
+            filetypes=(("JSON files", "*.json"), ("All files", "*.*")),
+        )
+        if selected_path:
+            self.booking_path_var.set(selected_path)
 
     def _set_running(self, running: bool, status_text: str) -> None:
         btn_state = tk.DISABLED if running else tk.NORMAL
