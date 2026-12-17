@@ -1,0 +1,34 @@
+{
+  "task": "clustering",
+  "algorithms": [
+    "kmeans",
+    "agglomerative",
+    "gmm"
+  ],
+  "optimization_criterion": "maximize silhouette_score (tie-break: minimize davies_bouldin)",
+  "supervised_targets_used": false,
+  "final_test_set_scored": false,
+  "selected_predictive_algorithm": "gmm",
+  "n_full_samples": 53043,
+  "agglomerative_sample_size": 5000,
+  "n_transformed_features": 30,
+  "features": [
+    "LeadTime",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "Babies",
+    "MarketSegment",
+    "DistributionChannel",
+    "DepositType",
+    "CustomerType",
+    "IsRepeatedGuest",
+    "TotalOfSpecialRequests"
+  ],
+  "excluded_from_clustering": [
+    "ADR",
+    "IsCanceled"
+  ],
+  "cleaned_data_sha256": "8c509dd1ea63fc0c71d0de0405fcfa74dde50f9e58a4c02eaa36f6db5de3c736"
+}
