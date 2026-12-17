@@ -17,6 +17,7 @@ from src.tuning.classification import tune_classification
 from src.data.cleaning import clean_data
 from src.data.eda import run_eda
 from src.data.loader import load_config, load_h2
+from src.features.dim_reduction import run_dim_reduction_experiments
 from src.features.feature_sets import (
     REGRESSION_FEATURES,
     get_features,
@@ -331,6 +332,24 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cluster_parser.set_defaults(handler=train_baseline_clustering)
 
+    dim_parser = subparsers.add_parser(
+        "dim-reduction",
+        help="Run PCA and LDA dimensionality reduction experiments",
+    )
+    dim_parser.add_argument(
+        "--task",
+        choices=("classification", "regression", "all"),
+        default="all",
+        help="Task(s) to evaluate with PCA/LDA",
+    )
+    dim_parser.add_argument(
+        "--variance",
+        type=float,
+        default=0.95,
+        help="Target cumulative explained variance for PCA (default: 0.95)",
+    )
+    dim_parser.set_defaults(handler=run_dim_reduction_experiments)
+
     return parser
 
 
@@ -353,6 +372,8 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
             optimize_clustering(algorithm=args.algorithm)
         else:
             args.handler(algorithm=args.algorithm, n_clusters=args.clusters)
+    elif args.command == "dim-reduction":
+        args.handler(task=args.task, variance_threshold=args.variance)
     else:
         args.handler()
 
