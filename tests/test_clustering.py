@@ -11,9 +11,18 @@ from src.clustering.evaluate import (
     build_cluster_profiles,
     compute_clustering_metrics,
     evaluate_k_range,
+    plot_clustering_comparison,
+    plot_dendrogram,
     plot_pca_clusters,
+    sample_representative_indices,
 )
-from src.clustering.models import get_baseline_models
+from src.clustering.models import (
+    CLUSTERING_ALGORITHMS,
+    build_clustering_model,
+    get_baseline_models,
+    get_clustering_search_space,
+)
+from src.clustering.train import optimize_clustering
 from src.features.feature_sets import get_features
 from src.preprocessing.pipeline import build_preprocessor
 
@@ -200,3 +209,61 @@ def test_k_diagnostics_report_seeded_cluster_counts() -> None:
     assert list(diagnostics["k"]) == [2, 3]
     assert diagnostics["silhouette"].between(-1.0, 1.0).all()
     assert (diagnostics["davies_bouldin"] >= 0.0).all()
+
+
+def test_all_three_clustering_algorithms_and_search_spaces() -> None:
+    """K-Means, Agglomerative, and GMM all fit cleanly with valid search spaces."""
+    data = make_clustering_data(rows_per_segment=20)
+    preprocessor = build_preprocessor("clustering", {"log_transform_leadtime": True})
+    transformed = preprocessor.fit_transform(data)
+    baselines = get_baseline_models(random_seed=42, n_clusters=4)
+
+    assert set(CLUSTERING_ALGORITHMS) == {"kmeans", "agglomerative", "gmm"}
+    for alg in CLUSTERING_ALGORITHMS:
+        labels = baselines[alg].fit_predict(transformed)
+        assert len(labels) == len(data)
+        assert len(np.unique(labels)) == 4
+        space = get_clustering_search_space(alg)
+        assert len(space) >= 6
+        candidate = build_clustering_model(alg, space[0], random_seed=42)
+        assert len(candidate.fit_predict(transformed)) == len(data)
+
+
+def test_representative_sampling_and_dendrogram(tmp_path: Path) -> None:
+    """Representative sampling is deterministic and dendrogram image is saved."""
+    data = make_clustering_data(rows_per_segment=25)
+    idx1 = sample_representative_indices(data, sample_size=40, random_seed=42)
+    idx2 = sample_representative_indices(data, sample_size=40, random_seed=42)
+    assert np.array_equal(idx1, idx2)
+    assert len(idx1) == 40
+
+    preprocessor = build_preprocessor("clustering", {"log_transform_leadtime": True})
+    transformed = preprocessor.fit_transform(data.iloc[idx1])
+    dendro_path = tmp_path / "dendrogram.png"
+    plot_dendrogram(transformed, dendro_path, method="ward", max_samples=40, truncate_p=10)
+    assert dendro_path.is_file() and dendro_path.stat().st_size > 0
+
+
+def test_optimize_clustering_end_to_end(tmp_path: Path) -> None:
+    """Unsupervised optimization produces baseline-vs-optimized comparison and artifacts."""
+    data = make_clustering_data(rows_per_segment=20)
+    data["ADR"] = np.linspace(60.0, 200.0, len(data))
+    data["IsCanceled"] = np.tile([0, 1], len(data) // 2)
+    cleaned_path = tmp_path / "H2_clean.csv"
+    data.to_csv(cleaned_path, index=False)
+
+    cfg = {
+        "cleaned_data_path": str(cleaned_path),
+        "outputs_dir": str(tmp_path / "outputs"),
+        "artifacts_dir": str(tmp_path / "artifacts"),
+        "log_transform_leadtime": True,
+        "random_seed": 42,
+    }
+    comparison = optimize_clustering(algorithm="all", config=cfg, save_artifacts=True)
+    assert len(comparison) == 6
+    assert set(comparison["algorithm"]) == {"kmeans", "agglomerative", "gmm"}
+    assert set(comparison["configuration"]) == {"baseline", "optimized"}
+    assert (tmp_path / "outputs" / "clustering" / "clustering_comparison.csv").is_file()
+    assert (tmp_path / "outputs" / "clustering" / "agglomerative_dendrogram.png").is_file()
+    assert (tmp_path / "outputs" / "clustering" / "clustering_baseline_vs_optimized.png").is_file()
+    assert (tmp_path / "artifacts" / "clustering_best.joblib").is_file()
