@@ -47,16 +47,22 @@ def evaluate_final_classification(config: Optional[Dict[str, Any]] = None) -> pd
     # Load test data and fitted preprocessor
     cleaned_data_path = config["cleaned_data_path"]
     data = pd.read_csv(cleaned_data_path)
-    _, _, X_test, _, _, y_test = split_classification(data, config)
+    _, _, features_test, _, _, labels_test = split_classification(data, config)
 
     preprocessor = joblib.load(artifacts_dir / "preprocessor_classification.joblib")
     best_model = joblib.load(artifacts_dir / f"model_classification_{best_model_name}.joblib")
 
-    X_test_trans = preprocessor.transform(X_test)
-    y_pred = best_model.predict(X_test_trans)
-    y_prob = best_model.predict_proba(X_test_trans)[:, 1] if hasattr(best_model, "predict_proba") else None
+    features_test_transformed = preprocessor.transform(features_test)
+    predicted_labels = best_model.predict(features_test_transformed)
+    positive_class_probabilities = (
+        best_model.predict_proba(features_test_transformed)[:, 1]
+        if hasattr(best_model, "predict_proba")
+        else None
+    )
 
-    test_metrics = compute_classification_metrics(y_test, y_pred, y_prob)
+    test_metrics = compute_classification_metrics(
+        labels_test, predicted_labels, positive_class_probabilities
+    )
     test_df = format_metrics_table({f"{best_model_name}_final_test": test_metrics})
 
     print("\n=== Final Test Set Evaluation ===")
@@ -65,15 +71,15 @@ def evaluate_final_classification(config: Optional[Dict[str, Any]] = None) -> pd
 
     # Plot test confusion matrix and curves
     plot_confusion_matrix(
-        y_test,
-        y_pred,
+        labels_test,
+        predicted_labels,
         model_name=f"{best_model_name}_test",
         output_path=outputs_dir / f"cm_{best_model_name}_test.png",
     )
-    if y_prob is not None:
+    if positive_class_probabilities is not None:
         plot_roc_pr_curves(
-            y_test,
-            y_prob,
+            labels_test,
+            positive_class_probabilities,
             model_name=f"{best_model_name}_test",
             output_dir=outputs_dir,
         )

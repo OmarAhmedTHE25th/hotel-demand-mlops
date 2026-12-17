@@ -21,21 +21,25 @@ from sklearn.metrics import (
 
 
 def compute_classification_metrics(
-    y_true: Union[pd.Series, np.ndarray],
-    y_pred: Union[pd.Series, np.ndarray],
-    y_prob: Optional[Union[pd.Series, np.ndarray]] = None,
+    true_labels: Union[pd.Series, np.ndarray],
+    predicted_labels: Union[pd.Series, np.ndarray],
+    positive_class_probabilities: Optional[Union[pd.Series, np.ndarray]] = None,
 ) -> dict[str, float]:
     """Compute required Section 8 classification metrics."""
     metrics: dict[str, float] = {
-        "accuracy": float(accuracy_score(y_true, y_pred)),
-        "precision": float(precision_score(y_true, y_pred, zero_division=0)),
-        "recall": float(recall_score(y_true, y_pred, zero_division=0)),
-        "f1": float(f1_score(y_true, y_pred, zero_division=0)),
+        "accuracy": float(accuracy_score(true_labels, predicted_labels)),
+        "precision": float(precision_score(true_labels, predicted_labels, zero_division=0)),
+        "recall": float(recall_score(true_labels, predicted_labels, zero_division=0)),
+        "f1": float(f1_score(true_labels, predicted_labels, zero_division=0)),
     }
 
-    if y_prob is not None:
-        metrics["roc_auc"] = float(roc_auc_score(y_true, y_prob))
-        metrics["pr_auc"] = float(average_precision_score(y_true, y_prob))
+    if positive_class_probabilities is not None:
+        metrics["roc_auc"] = float(
+            roc_auc_score(true_labels, positive_class_probabilities)
+        )
+        metrics["pr_auc"] = float(
+            average_precision_score(true_labels, positive_class_probabilities)
+        )
     else:
         metrics["roc_auc"] = np.nan
         metrics["pr_auc"] = np.nan
@@ -44,15 +48,15 @@ def compute_classification_metrics(
 
 
 def plot_confusion_matrix(
-    y_true: Union[pd.Series, np.ndarray],
-    y_pred: Union[pd.Series, np.ndarray],
+    true_labels: Union[pd.Series, np.ndarray],
+    predicted_labels: Union[pd.Series, np.ndarray],
     model_name: str,
     output_path: Optional[Union[str, Path]] = None,
     normalize: Optional[str] = None,
 ) -> np.ndarray:
     """Generate and optionally save a confusion matrix plot."""
-    cm = confusion_matrix(y_true, y_pred, normalize=normalize)
-    labels = ["Not Canceled (0)", "Canceled (1)"]
+    cm = confusion_matrix(true_labels, predicted_labels, normalize=normalize)
+    class_labels = ["Not Canceled (0)", "Canceled (1)"]
 
     fig, ax = plt.subplots(figsize=(6, 5))
     im = ax.imshow(cm, interpolation="nearest", cmap=plt.cm.Blues)
@@ -60,8 +64,8 @@ def plot_confusion_matrix(
     ax.set(
         xticks=np.arange(cm.shape[1]),
         yticks=np.arange(cm.shape[0]),
-        xticklabels=labels,
-        yticklabels=labels,
+        xticklabels=class_labels,
+        yticklabels=class_labels,
         title=f"Confusion Matrix: {model_name}",
         ylabel="True Label",
         xlabel="Predicted Label",
@@ -90,8 +94,8 @@ def plot_confusion_matrix(
 
 
 def plot_roc_pr_curves(
-    y_true: Union[pd.Series, np.ndarray],
-    y_prob: Union[pd.Series, np.ndarray],
+    true_labels: Union[pd.Series, np.ndarray],
+    positive_class_probabilities: Union[pd.Series, np.ndarray],
     model_name: str,
     output_dir: Union[str, Path] = "outputs",
 ) -> None:
@@ -100,8 +104,8 @@ def plot_roc_pr_curves(
     out_path.mkdir(parents=True, exist_ok=True)
 
     # ROC Curve
-    fpr, tpr, _ = roc_curve(y_true, y_prob)
-    auc_val = roc_auc_score(y_true, y_prob)
+    fpr, tpr, _ = roc_curve(true_labels, positive_class_probabilities)
+    auc_val = roc_auc_score(true_labels, positive_class_probabilities)
 
     fig, ax = plt.subplots(figsize=(6, 5))
     ax.plot(fpr, tpr, label=f"ROC (AUC = {auc_val:.4f})", color="darkorange", lw=2)
@@ -119,8 +123,10 @@ def plot_roc_pr_curves(
     plt.close(fig)
 
     # PR Curve
-    precision, recall, _ = precision_recall_curve(y_true, y_prob)
-    pr_auc_val = average_precision_score(y_true, y_prob)
+    precision, recall, _ = precision_recall_curve(
+        true_labels, positive_class_probabilities
+    )
+    pr_auc_val = average_precision_score(true_labels, positive_class_probabilities)
 
     fig, ax = plt.subplots(figsize=(6, 5))
     ax.plot(recall, precision, label=f"PR (AP = {pr_auc_val:.4f})", color="green", lw=2)

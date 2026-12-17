@@ -34,11 +34,13 @@ def train_baseline_classification(
     cleaned_data_path = config["cleaned_data_path"]
     data = pd.read_csv(cleaned_data_path)
 
-    X_train, X_val, _, y_train, y_val, _ = split_classification(data, config)
+    features_train, features_validation, _, labels_train, labels_validation, _ = (
+        split_classification(data, config)
+    )
 
     preprocessor = build_preprocessor("classification", config)
-    X_train_trans = preprocessor.fit_transform(X_train)
-    X_val_trans = preprocessor.transform(X_val)
+    features_train_transformed = preprocessor.fit_transform(features_train)
+    features_validation_transformed = preprocessor.transform(features_validation)
 
     models = get_baseline_models(random_seed=random_seed)
     results = {}
@@ -55,26 +57,35 @@ def train_baseline_classification(
         print(f"Training baseline: {name}...")
         cv_f1 = float(
             cross_val_score(
-                clone(model), X_train_trans, y_train, cv=3, scoring="f1", n_jobs=-1
+                clone(model),
+                features_train_transformed,
+                labels_train,
+                cv=3,
+                scoring="f1",
+                n_jobs=-1,
             ).mean()
         )
         started = perf_counter()
-        model.fit(X_train_trans, y_train)
+        model.fit(features_train_transformed, labels_train)
         fit_seconds = perf_counter() - started
 
-        y_pred = model.predict(X_val_trans)
-        y_prob = None
+        predicted_labels = model.predict(features_validation_transformed)
+        positive_class_probabilities = None
         if hasattr(model, "predict_proba"):
-            y_prob = model.predict_proba(X_val_trans)[:, 1]
+            positive_class_probabilities = model.predict_proba(
+                features_validation_transformed
+            )[:, 1]
 
-        metrics = compute_classification_metrics(y_val, y_pred, y_prob)
+        metrics = compute_classification_metrics(
+            labels_validation, predicted_labels, positive_class_probabilities
+        )
         metrics["cv_f1"] = cv_f1
         metrics["fit_seconds"] = fit_seconds
         results[f"{name}_baseline"] = metrics
 
         plot_confusion_matrix(
-            y_val,
-            y_pred,
+            labels_validation,
+            predicted_labels,
             model_name=f"{name}_baseline",
             output_path=outputs_dir / f"cm_{name}_baseline.png",
         )
