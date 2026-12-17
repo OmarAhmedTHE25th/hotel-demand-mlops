@@ -199,6 +199,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cluster_parser.set_defaults(handler=train_baseline_clustering)
 
+    gui_parser = subparsers.add_parser(
+        "gui", help="Launch the Tkinter GUI wrapper for the CLI commands"
+    )
+    gui_parser.set_defaults(handler=lambda: __import__("gui").launch_gui())
+
     return parser
 
 
