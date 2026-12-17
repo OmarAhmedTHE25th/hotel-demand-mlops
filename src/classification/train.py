@@ -86,7 +86,8 @@ def train_baseline_classification(
         predicted_labels = model.predict(features_validation_transformed)
         positive_class_probabilities = None
         if hasattr(model, "predict_proba"):
-            # Column 1 is the model's probability for the positive class: canceled.
+            #     0                 1
+            # [prob negative][prob positive]
             positive_class_probabilities = model.predict_proba(
                 features_validation_transformed
             )[:, 1]

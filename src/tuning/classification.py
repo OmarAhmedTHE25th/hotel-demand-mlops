@@ -23,7 +23,7 @@ from src.data.loader import load_config
 from src.preprocessing.pipeline import build_preprocessor
 from src.preprocessing.splits import split_classification
 
-def objective(trial, model_name, X, y, random_seed):
+def objective(trial, model_name, features, labels, random_seed):
     """Build one suggested model and score it on folds of the training split."""
     # Optuna supplies candidate parameter values; the branch selects which
     # classifier and parameter ranges are appropriate for the current model.
@@ -63,7 +63,9 @@ def objective(trial, model_name, X, y, random_seed):
 
     # Average F1 across three folds. F1 balances precision and recall and is the
     # score Optuna will try to maximize for each candidate configuration.
-    score = cross_val_score(model, X, y, n_jobs=-1, cv=3, scoring="f1").mean()
+    score = cross_val_score(
+        model, features, labels, n_jobs=-1, cv=3, scoring="f1"
+    ).mean()
     return score
 
 def tune_classification(
@@ -86,12 +88,19 @@ def tune_classification(
 
     # Tune and compare using train/validation data only; reserve test data for the
     # final evaluation step after the best model has been selected.
-    X_train, X_val, _, y_train, y_val, _ = split_classification(data, config)
+    (
+        features_train,
+        features_validation,
+        _,
+        labels_train,
+        labels_validation,
+        _,
+    ) = split_classification(data, config)
 
     # Fit preprocessing on the training data and reuse it for validation data.
     preprocessor = build_preprocessor("classification", config)
-    X_train_trans = preprocessor.fit_transform(X_train)
-    X_val_trans = preprocessor.transform(X_val)
+    features_train_transformed = preprocessor.fit_transform(features_train)
+    features_validation_transformed = preprocessor.transform(features_validation)
 
     models = get_baseline_models(random_seed=random_seed)
     results = {}
@@ -115,7 +124,13 @@ def tune_classification(
         study = optuna.create_study(direction="maximize", sampler=sampler)
         # Each trial calls objective() to train on folds and return its average F1.
         study.optimize(
-            lambda trial: objective(trial, name, X_train_trans, y_train, random_seed),
+            lambda trial: objective(
+                trial,
+                name,
+                features_train_transformed,
+                labels_train,
+                random_seed,
+            ),
             n_trials=n_trials_to_run,
         )
 
@@ -134,33 +149,39 @@ def tune_classification(
             best_model = RandomForestClassifier(**study.best_params, random_state=random_seed, n_jobs=-1)
         elif name == "xgboost":
             best_model = XGBClassifier(**study.best_params, random_state=random_seed, eval_metric="logloss", n_jobs=-1)
+        else:
+            raise ValueError(f"Unsupported classification model: {name}")
 
         started = perf_counter()
-        best_model.fit(X_train_trans, y_train)
+        best_model.fit(features_train_transformed, labels_train)
         fit_seconds = perf_counter() - started
 
         # Generate class decisions and, where available, probabilities for class 1.
-        y_pred = best_model.predict(X_val_trans)
-        y_prob = None
+        predicted_labels = best_model.predict(features_validation_transformed)
+        positive_class_probabilities = None
         if hasattr(best_model, "predict_proba"):
-            y_prob = best_model.predict_proba(X_val_trans)[:, 1]
+            positive_class_probabilities = best_model.predict_proba(
+                features_validation_transformed
+            )[:, 1]
 
         # Keep validation metrics so this model can be compared with baselines.
-        metrics = compute_classification_metrics(y_val, y_pred, y_prob)
+        metrics = compute_classification_metrics(
+            labels_validation, predicted_labels, positive_class_probabilities
+        )
         metrics["cv_f1"] = float(study.best_value)
         metrics["fit_seconds"] = fit_seconds
         results[f"{name}_tuned"] = metrics
 
         plot_confusion_matrix(
-            y_val,
-            y_pred,
+            labels_validation,
+            predicted_labels,
             model_name=f"{name}_tuned",
             output_path=outputs_dir / f"cm_{name}_tuned.png",
         )
-        if y_prob is not None:
+        if positive_class_probabilities is not None:
             plot_roc_pr_curves(
-                y_val,
-                y_prob,
+                labels_validation,
+                positive_class_probabilities,
                 model_name=f"{name}_tuned",
                 output_dir=outputs_dir,
             )
