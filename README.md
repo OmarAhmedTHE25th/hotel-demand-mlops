@@ -17,13 +17,12 @@ This project develops a machine learning operations pipeline to analyze and pred
 > *For full methodology, feature rationales, in-depth leakage audit, and detailed metric discussions, see [Milestone 1 Report](docs/milestone1_report.md).*
 
 ## 2. Team Members & Roles
-| Member Name                | Student ID | GitHub Account              | Assigned Task / Component |
-|----------------------------|------------|-----------------------------|---------------------------|
-| Omar Ahmed Abdel Hameed    | 24P0201    | OmarAhmedTHE25th            | Task B (Classification)   |
-| Omar Mohamed Salaheldin    | 24P0466    | subzeroomar                 | Task A (Regression)       |
-| Mohamed Amr Nady           | 24P0477    | mohamedamrnady              | Task C (Clustering)       |
-| Ahmed Mohamed Abd-Elmageed | 2400136    | ahmedmohamedioskareem-cloud | EDA & Preprocessing       |
-| Shahd Ali Babiker Hassan   | 23P0436    | bvsil17                     | Inference & CLI Engine    |
+| Member Name                | Student ID | GitHub Account              | Assigned Task / Component                           |
+|----------------------------|------------|-----------------------------|-----------------------------------------------------|
+| Omar Ahmed Abdel Hameed    | 24P0201    | OmarAhmedTHE25th            | Task B (Classification) & Inference & CLI Engine    |
+| Mohamed Amr Nady           | 24P0477    | mohamedamrnady              | Task C (Clustering)                                 |
+| Ahmed Mohamed Abd-Elmageed | 2400136    | ahmedmohamedioskareem-cloud | Task A (Regression) & EDA & Preprocessing           |
+
 
 ## 3. Repository & Submission
 - **GitHub repository URL:** https://github.com/OmarAhmedTHE25th/hotel-demand-mlops
