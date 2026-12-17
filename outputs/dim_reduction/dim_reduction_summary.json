@@ -1,0 +1,19 @@
+{
+  "variance_threshold": 0.95,
+  "fitted_on_train_only": true,
+  "final_test_set_scored": false,
+  "classification": {
+    "n_original_features": 88,
+    "pca_variance_threshold": 0.95,
+    "pca_n_components": 32,
+    "pca_achieved_variance": 0.9519951915697087,
+    "lda_n_components": 1,
+    "lda_note": "Binary target IsCanceled yields min(n_features, n_classes - 1) = 1 linear discriminant."
+  },
+  "regression": {
+    "n_original_features": 85,
+    "pca_variance_threshold": 0.95,
+    "pca_n_components": 31,
+    "pca_achieved_variance": 0.9523431191958021
+  }
+}
