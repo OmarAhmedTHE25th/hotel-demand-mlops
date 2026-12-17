@@ -11,11 +11,12 @@ This repository implements an end-to-end machine learning system for the City Ho
 - **End-to-End Application & Inference:** Saved-artifact inference (`predict --task regression|classification|clustering`) without retraining, plus `summary` for inspecting all comparisons, best hyperparameters, test metrics, and artifact readiness.
 
 ## 2. Team Members & Roles
-| Member Name                | Student ID | GitHub Account              | Commit-Verified Ownership                                                                  |
-|----------------------------|------------|-----------------------------|--------------------------------------------------------------------------------------------|
-| Omar Ahmed Abdel Hameed    | 24P0201    | OmarAhmedTHE25th            | Task B (Classification), Optuna Tuning, Held-Out Test Evaluation                           |
-| Ahmed Mohamed Abd-Elmageed | 2400136    | ahmedmohamedioskareem-cloud | Data Loading, Cleaning, EDA, Shared Preprocessing & Task A (Regression + Optuna Tuning)    |
-| Mohamed Amr Nady           | 24P0477    | mohamedamrnady              | Task C (Clustering), PCA/LDA Experiments, Saved-Artifact Inference & Unified CLI           |
+| Member Name                | Student ID | GitHub Account              | Assigned Task / Component                           |
+|----------------------------|------------|-----------------------------|-----------------------------------------------------|
+| Omar Ahmed Abdel Hameed    | 24P0201    | OmarAhmedTHE25th            | Task B (Classification) & Inference & CLI Engine    |
+| Mohamed Amr Nady           | 24P0477    | mohamedamrnady              | Task C (Clustering)                                 |
+| Ahmed Mohamed Abd-Elmageed | 2400136    | ahmedmohamedioskareem-cloud | Task A (Regression) & EDA & Preprocessing           |
+
 
 ## 3. Repository & Submission
 - **GitHub repository URL:** https://github.com/OmarAhmedTHE25th/hotel-demand-mlops
