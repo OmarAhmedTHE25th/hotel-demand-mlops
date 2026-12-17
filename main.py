@@ -1,22 +1,38 @@
 """Command-line entry point for the CSE382 project."""
 
 import argparse
+import json
 from pathlib import Path
 from typing import Optional, Sequence
 
 import joblib
+import numpy as np
 import pandas as pd
-from src.regression.train import train_regression
+from src.regression.train import train_regression, tune_regression
+from src.regression.models import REGRESSION_MODELS
 from src.classification.train import train_baseline_classification
-from src.clustering.train import train_baseline_clustering
+from src.clustering.models import CLUSTERING_ALGORITHMS
+from src.clustering.train import optimize_clustering, train_baseline_clustering
 from src.tuning.classification import tune_classification
 from src.data.cleaning import clean_data
 from src.data.eda import run_eda
 from src.data.loader import load_config, load_h2
-from src.features.feature_sets import get_features, print_feature_report
+from src.features.dim_reduction import run_dim_reduction_experiments
+from src.features.feature_sets import (
+    REGRESSION_FEATURES,
+    get_features,
+    print_feature_report,
+)
 from src.preprocessing.pipeline import build_preprocessor
 from src.preprocessing.splits import split_classification, split_regression
 from src.classification.select_and_test import evaluate_final_classification
+from src.evaluation.regression_eval import evaluate_regression_test
+from src.inference.predictor import run_prediction_cli
+from src.inference.reporting import show_project_summary
+from src.preprocessing.pipeline import (
+    HIGH_CARDINALITY_CATEGORICALS,
+    LOW_CARDINALITY_CATEGORICALS,
+)
 
 def analyze_data() -> None:
     """Load the hotel booking data and print a basic dataset summary."""
@@ -94,13 +110,43 @@ def preprocess_dataset(task: str) -> None:
     joblib.dump(preprocessor, preprocessor_path)
     print(f"Fitted preprocessor saved to: {preprocessor_path}")
 
-def train_dispatcher(task: str) -> None:
+def train_dispatcher(task: str, model: str = "all") -> None:
     if task == "classification":
         train_baseline_classification(task)
     elif task == "regression":
-        train_regression()
+        train_regression(model=model)
     else:
         raise ValueError(f"Unknown task: {task}")
+
+
+def tune_dispatcher(task: str, model: str = "all") -> None:
+    if task == "classification":
+        tune_classification(task)
+    elif task == "regression":
+        tune_regression(model=model)
+    else:
+        raise ValueError(f"Unknown task: {task}")
+
+
+def evaluate_dispatcher(task: str, model: str = "all") -> None:
+    if task == "classification":
+        evaluate_final_classification()
+    elif task == "regression":
+        model_names = list(REGRESSION_MODELS) if model == "all" else [model]
+        evaluate_regression_test(model_names, load_config())
+    else:
+        raise ValueError(f"Unknown task: {task}")
+
+
+def predict_regression(json_path: Optional[str] = None) -> None:
+    """Predict ADR from one raw booking without fitting or modifying a model."""
+    run_prediction_cli(task="regression", json_path=json_path)
+
+
+def predict_dispatcher(task: str, json_path: Optional[str] = None) -> None:
+    """Run saved-artifact inference for regression, classification, or clustering."""
+    run_prediction_cli(task=task, json_path=json_path)
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Create the CLI parser; future project commands can be added here."""
@@ -158,6 +204,12 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Task to train",
     )
+    train_parser.add_argument(
+        "--model",
+        choices=(*REGRESSION_MODELS, "all"),
+        default="all",
+        help="Regression model to train",
+    )
     train_parser.set_defaults(handler=train_dispatcher)
     
     tune_parser = subparsers.add_parser(
@@ -169,7 +221,13 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Task to tune",
     )
-    tune_parser.set_defaults(handler=tune_classification)
+    tune_parser.add_argument(
+        "--model",
+        choices=(*REGRESSION_MODELS, "all"),
+        default="all",
+        help="Regression model to tune",
+    )
+    tune_parser.set_defaults(handler=tune_dispatcher)
 
     eval_parser = subparsers.add_parser(
         "evaluate", help="Evaluate final models and report test metrics"
@@ -180,22 +238,62 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Task to evaluate",
     )
-    eval_parser.set_defaults(handler=evaluate_final_classification)
+    eval_parser.add_argument(
+        "--model",
+        choices=(*REGRESSION_MODELS, "all"),
+        default="all",
+        help="Regression model to evaluate",
+    )
+    eval_parser.set_defaults(handler=evaluate_dispatcher)
+
+    predict_parser = subparsers.add_parser(
+        "predict",
+        help="Predict ADR, cancellation, or customer cluster using saved artifacts",
+    )
+    predict_parser.add_argument(
+        "--task",
+        choices=("regression", "classification", "clustering"),
+        required=True,
+        help="Prediction task",
+    )
+    predict_parser.add_argument(
+        "--json",
+        dest="json_path",
+        help="JSON file containing one raw booking object",
+    )
+    predict_parser.set_defaults(handler=predict_dispatcher)
+
+    summary_parser = subparsers.add_parser(
+        "summary",
+        help="Display saved model comparisons, tuning results, test metrics, and artifact status",
+    )
+    summary_parser.add_argument(
+        "--task",
+        choices=("regression", "classification", "clustering", "dim_reduction", "all"),
+        default="all",
+        help="Task summary to display (default: all)",
+    )
+    summary_parser.set_defaults(handler=show_project_summary)
 
     cluster_parser = subparsers.add_parser(
-        "cluster", help="Run untuned clustering on the cleaned booking population"
+        "cluster", help="Run baseline or optimized clustering on the cleaned booking population"
     )
     cluster_parser.add_argument(
         "--algorithm",
-        choices=("kmeans",),
+        choices=(*CLUSTERING_ALGORITHMS, "all"),
         default="kmeans",
-        help="Clustering algorithm to run",
+        help="Clustering algorithm to run (or 'all')",
     )
     cluster_parser.add_argument(
         "--clusters",
         type=int,
         default=5,
         help="Number of clusters for the untuned baseline",
+    )
+    cluster_parser.add_argument(
+        "--optimize",
+        action="store_true",
+        help="Run baseline vs. unsupervised hyperparameter optimization",
     )
     cluster_parser.set_defaults(handler=train_baseline_clustering)
 
@@ -204,6 +302,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gui_parser.set_defaults(handler=lambda: __import__("gui").launch_gui())
 
+    dim_parser = subparsers.add_parser(
+        "dim-reduction",
+        help="Run PCA and LDA dimensionality reduction experiments",
+    )
+    dim_parser.add_argument(
+        "--task",
+        choices=("classification", "regression", "all"),
+        default="all",
+        help="Task(s) to evaluate with PCA/LDA",
+    )
+    dim_parser.add_argument(
+        "--variance",
+        type=float,
+        default=0.95,
+        help="Target cumulative explained variance for PCA (default: 0.95)",
+    )
+    dim_parser.set_defaults(handler=run_dim_reduction_experiments)
     return parser
 
 
@@ -215,12 +330,21 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     """Parse command-line arguments and run the selected command."""
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.command in {"split", "preprocess", "train", "tune"}:
+    if args.command in {"split", "preprocess"}:
         args.handler(args.task)
+    elif args.command in {"train", "tune", "evaluate"}:
+        args.handler(args.task, args.model)
+    elif args.command == "predict":
+        args.handler(args.task, args.json_path)
+    elif args.command == "summary":
+        args.handler(task=args.task)
     elif args.command == "cluster":
-        args.handler(algorithm=args.algorithm, n_clusters=args.clusters)
-    elif args.command == "evaluate":
-        args.handler()
+        if args.optimize:
+            optimize_clustering(algorithm=args.algorithm)
+        else:
+            args.handler(algorithm=args.algorithm, n_clusters=args.clusters)
+    elif args.command == "dim-reduction":
+        args.handler(task=args.task, variance_threshold=args.variance)
     else:
         args.handler()
 

@@ -1,0 +1,43 @@
+{
+  "kmeans": {
+    "optimization_criterion": "maximize silhouette_score (tie-break: minimize davies_bouldin)",
+    "supervised_targets_used": false,
+    "best_params": {
+      "n_clusters": 6,
+      "init": "k-means++",
+      "n_init": 20
+    },
+    "silhouette": 0.22506427702637838,
+    "davies_bouldin": 1.205712508434073,
+    "calinski_harabasz": 9151.381645246995,
+    "fit_seconds": 1.297463200025959,
+    "sample_strategy": "full_dataset_n=53043"
+  },
+  "agglomerative": {
+    "optimization_criterion": "maximize silhouette_score (tie-break: minimize davies_bouldin)",
+    "supervised_targets_used": false,
+    "best_params": {
+      "n_clusters": 3,
+      "linkage": "average"
+    },
+    "silhouette": 0.6247567372000725,
+    "davies_bouldin": 0.491539959518596,
+    "calinski_harabasz": 228.94383903146132,
+    "fit_seconds": 1.0094709999975748,
+    "sample_strategy": "stratified_sample_n=5000_by_MarketSegment"
+  },
+  "gmm": {
+    "optimization_criterion": "maximize silhouette_score (tie-break: minimize davies_bouldin)",
+    "supervised_targets_used": false,
+    "best_params": {
+      "n_components": 4,
+      "covariance_type": "tied",
+      "n_init": 3
+    },
+    "silhouette": 0.25264841540478994,
+    "davies_bouldin": 1.2421981227393561,
+    "calinski_harabasz": 5908.10505585867,
+    "fit_seconds": 3.9608875999983866,
+    "sample_strategy": "full_dataset_n=53043"
+  }
+}
