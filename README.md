@@ -11,13 +11,11 @@ This repository implements an end-to-end machine learning system for the City Ho
 - **End-to-End Application & Inference:** Saved-artifact inference (`predict --task regression|classification|clustering`) without retraining, plus `summary` for inspecting all comparisons, best hyperparameters, test metrics, and artifact readiness.
 
 ## 2. Team Members & Roles
-| Member Name                | Student ID | GitHub Account              | Assigned Task / Component                                     |
-|----------------------------|------------|-----------------------------|---------------------------------------------------------------|
-| Omar Ahmed Abdel Hameed    | 24P0201    | OmarAhmedTHE25th            | Task B (Classification)                                       |
-| Omar Mohamed Salaheldin    | 24P0466    | subzeroomar                 | Task A (Regression)                                           |
-| Mohamed Amr Nady           | 24P0477    | mohamedamrnady              | Task C (Clustering) & PCA/LDA Experiments                     |
-| Ahmed Mohamed Abd-Elmageed | 2400136    | ahmedmohamedioskareem-cloud | Data Loading, Cleaning, EDA & Shared Preprocessing            |
-| Shahd Ali Babiker Hassan   | 23P0436    | bvsil17                     | Inference & CLI Architecture                                  |
+| Member Name                | Student ID | GitHub Account              | Commit-Verified Ownership                                                                  |
+|----------------------------|------------|-----------------------------|--------------------------------------------------------------------------------------------|
+| Omar Ahmed Abdel Hameed    | 24P0201    | OmarAhmedTHE25th            | Task B (Classification), Optuna Tuning, Held-Out Test Evaluation                           |
+| Ahmed Mohamed Abd-Elmageed | 2400136    | ahmedmohamedioskareem-cloud | Data Loading, Cleaning, EDA, Shared Preprocessing & Task A (Regression + Optuna Tuning)    |
+| Mohamed Amr Nady           | 24P0477    | mohamedamrnady              | Task C (Clustering), PCA/LDA Experiments, Saved-Artifact Inference & Unified CLI           |
 
 ## 3. Repository & Submission
 - **GitHub repository URL:** https://github.com/OmarAhmedTHE25th/hotel-demand-mlops
@@ -143,9 +141,7 @@ Selected by highest validation ROC-AUC with PR-AUC and F1 tie-breakers (`xgboost
 
 *Note:* Agglomerative `average` linkage (`k=3`) inflates Silhouette by isolating 34 outlier bookings (`0.68%`) from the remaining `99.32%` (causing Calinski-Harabasz to drop to `228.94`). K-Means (`k=6`) and GMM (`k=4`, `tied`) produce balanced, interpretable booking segments.
 
-## 7. Individual Contributions
-- **Ahmed Mohamed Abd-Elmageed (`ahmedmohamedioskareem-cloud`):** Dataset loader, deterministic cleaning rules, exploratory data analysis (`src/data/`), split manifests, and shared preprocessing pipeline (`src/preprocessing/`).
-- **Omar Mohamed Salaheldin (`subzeroomar`):** Task A regression models, Optuna search spaces and tuning, residual/feature-importance evaluation, held-out test scoring, and initial ADR CLI prediction (`src/regression/`, `src/tuning/optuna_search.py`, `src/evaluation/`).
-- **Omar Ahmed Abdel Hameed (`OmarAhmedTHE25th`):** Task B classification models, Optuna tuning, 6-model validation comparison, ROC/PR/confusion-matrix diagnostics, held-out test evaluation, and Task B report documentation (`src/classification/`, `src/tuning/classification.py`).
-- **Mohamed Amr Nady (`mohamedamrnady`):** Task C clustering (K-Means, Agglomerative Hierarchical + dendrogram, GMM, unsupervised tuning, and segment profiles in `src/clustering/`) and PCA/LDA dimensionality reduction experiments (`src/features/dim_reduction.py`).
-- **Shahd Ali Babiker Hassan (`bvsil17`):** Inference and CLI architecture design, with saved-artifact inference (`src/inference/`) and unified CLI commands (`main.py`) integrated on `main`.
+## 7. Individual Contributions (Verified from Git Commit History)
+- **Ahmed Mohamed Abd-Elmageed (`ahmedmohamedioskareem-cloud`):** Dataset loader, deterministic cleaning rules, exploratory data analysis (`src/data/`), split manifests, and shared preprocessing pipeline (`src/preprocessing/`, commit `1a93fa2`); Task A Milestone 2 regression models, Optuna search spaces and tuning, residual/feature-importance evaluation, held-out test scoring, and initial ADR CLI prediction (`src/regression/`, `src/tuning/optuna_search.py`, `src/evaluation/`, commit `0d7b3be`).
+- **Omar Ahmed Abdel Hameed (`OmarAhmedTHE25th`):** Task B classification models, Optuna tuning, 6-model validation comparison, ROC/PR/confusion-matrix diagnostics, held-out test evaluation, and Task B report documentation (`src/classification/`, `src/tuning/classification.py`, commits `74b2026`, `3ade5d8`, `64e36eb`).
+- **Mohamed Amr Nady (`mohamedamrnady`):** Task C clustering (K-Means, Agglomerative Hierarchical + dendrogram, GMM, unsupervised tuning, and segment profiles in `src/clustering/`, commits `f17b214`, `4383041`), PCA/LDA dimensionality reduction experiments (`src/features/dim_reduction.py`, commits `aec41ec`, `e7e9f9e`), and saved-artifact inference plus unified CLI summary (`src/inference/`, `main.py`, commit `736f00e`).
