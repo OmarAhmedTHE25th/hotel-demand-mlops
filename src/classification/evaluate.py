@@ -25,7 +25,12 @@ def compute_classification_metrics(
     predicted_labels: Union[pd.Series, np.ndarray],
     positive_class_probabilities: Optional[Union[pd.Series, np.ndarray]] = None,
 ) -> dict[str, float]:
-    """Compute required Section 8 classification metrics."""
+    """Calculate classification scores from known labels and model predictions.
+
+    Probability-based scores are included only when the caller provides class
+    probabilities; otherwise they are marked as unavailable with NaN.
+    """
+    # These four metrics compare the predicted class (canceled or not) with truth.
     metrics: dict[str, float] = {
         "accuracy": float(accuracy_score(true_labels, predicted_labels)),
         "precision": float(precision_score(true_labels, predicted_labels, zero_division=0)),
@@ -34,6 +39,8 @@ def compute_classification_metrics(
     }
 
     if positive_class_probabilities is not None:
+        # ROC-AUC and PR-AUC assess how well probability scores rank the classes,
+        # rather than relying only on the model's final yes/no decisions.
         metrics["roc_auc"] = float(
             roc_auc_score(true_labels, positive_class_probabilities)
         )
@@ -54,8 +61,10 @@ def plot_confusion_matrix(
     output_path: Optional[Union[str, Path]] = None,
     normalize: Optional[str] = None,
 ) -> np.ndarray:
-    """Generate and optionally save a confusion matrix plot."""
+    """Plot counts of correct/incorrect predictions and optionally save the image."""
+    # Rows show actual classes; columns show the classes predicted by the model.
     cm = confusion_matrix(true_labels, predicted_labels, normalize=normalize)
+    # These names make the matrix readable for the IsCanceled target (0 or 1).
     class_labels = ["Not Canceled (0)", "Canceled (1)"]
 
     fig, ax = plt.subplots(figsize=(6, 5))
@@ -71,6 +80,7 @@ def plot_confusion_matrix(
         xlabel="Predicted Label",
     )
 
+    # Normalized matrices contain fractions; raw-count matrices contain integers.
     fmt = ".2f" if normalize else "d"
     thresh = cm.max() / 2.0
     for i in range(cm.shape[0]):
@@ -99,11 +109,12 @@ def plot_roc_pr_curves(
     model_name: str,
     output_dir: Union[str, Path] = "outputs",
 ) -> None:
-    """Generate and save ROC and PR curves for a given model."""
+    """Save ROC and precision-recall plots using positive-class probabilities."""
+    # Create the output folder if it does not exist yet.
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
-    # ROC Curve
+    # ROC shows the trade-off between true-positive and false-positive rates.
     fpr, tpr, _ = roc_curve(true_labels, positive_class_probabilities)
     auc_val = roc_auc_score(true_labels, positive_class_probabilities)
 
@@ -122,7 +133,7 @@ def plot_roc_pr_curves(
     fig.savefig(out_path / f"roc_{model_name}.png")
     plt.close(fig)
 
-    # PR Curve
+    # The precision-recall curve is especially useful when class counts differ.
     precision, recall, _ = precision_recall_curve(
         true_labels, positive_class_probabilities
     )
@@ -143,7 +154,8 @@ def plot_roc_pr_curves(
     plt.close(fig)
 
 def format_metrics_table(results: dict[str, dict[str, float]]) -> pd.DataFrame:
-    """Convert multiple model metric dictionaries into a comparison DataFrame."""
+    """Turn per-model scores into a consistently ordered comparison table."""
+    # Each dictionary entry becomes a row; common scores appear first when present.
     df = pd.DataFrame.from_dict(results, orient="index")
     columns_order = [
         "accuracy",

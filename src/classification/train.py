@@ -24,9 +24,12 @@ def train_baseline_classification(
     config: Optional[Dict[str, Any]] = None,
     save_artifacts: bool = True,
 ) -> pd.DataFrame:
-    """Train all 3 baseline classifiers on train split and evaluate on val split."""
+    """Train baseline classifiers, compare them on validation data, and save results."""
+    # This workflow is specifically for predicting the classification target.
     if task != "classification":
         raise ValueError(f"Baseline classification train called for task: {task}")
+
+    # Load project settings unless a caller (such as a test) supplied its own.
     if config is None:
         config = load_config()
 
@@ -34,27 +37,35 @@ def train_baseline_classification(
     cleaned_data_path = config["cleaned_data_path"]
     data = pd.read_csv(cleaned_data_path)
 
+    # Keep the test split out of baseline training and model comparisons.
     features_train, features_validation, _, labels_train, labels_validation, _ = (
         split_classification(data, config)
     )
 
+    # Learn preprocessing rules from training rows only, then apply those same
+    # rules to validation rows so information from validation cannot leak in.
     preprocessor = build_preprocessor("classification", config)
     features_train_transformed = preprocessor.fit_transform(features_train)
     features_validation_transformed = preprocessor.transform(features_validation)
 
+    # Start with untuned models so their results can later be compared with tuned ones.
     models = get_baseline_models(random_seed=random_seed)
     results = {}
 
+    # Keep generated models and reports in the configured project locations.
     artifacts_dir = Path(config.get("artifacts_dir", "artifacts"))
     outputs_dir = Path(config.get("outputs_dir", "outputs")) / "classification"
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     outputs_dir.mkdir(parents=True, exist_ok=True)
 
+    # Reuse this fitted preprocessor later when making predictions on new bookings.
     if save_artifacts:
         joblib.dump(preprocessor, artifacts_dir / "preprocessor_classification.joblib")
 
     for name, model in models.items():
         print(f"Training baseline: {name}...")
+        # Estimate training performance using three train-only folds. Cloning
+        # ensures cross-validation does not alter the model fitted below.
         cv_f1 = float(
             cross_val_score(
                 clone(model),
@@ -65,17 +76,22 @@ def train_baseline_classification(
                 n_jobs=-1,
             ).mean()
         )
+
+        # Fit on all training rows and record how long the fit takes.
         started = perf_counter()
         model.fit(features_train_transformed, labels_train)
         fit_seconds = perf_counter() - started
 
+        # Check the model against held-out validation rows, not the training rows.
         predicted_labels = model.predict(features_validation_transformed)
         positive_class_probabilities = None
         if hasattr(model, "predict_proba"):
+            # Column 1 is the model's probability for the positive class: canceled.
             positive_class_probabilities = model.predict_proba(
                 features_validation_transformed
             )[:, 1]
 
+        # Save the validation scores together with the cross-validation score.
         metrics = compute_classification_metrics(
             labels_validation, predicted_labels, positive_class_probabilities
         )
@@ -83,6 +99,7 @@ def train_baseline_classification(
         metrics["fit_seconds"] = fit_seconds
         results[f"{name}_baseline"] = metrics
 
+        # A confusion matrix counts correct and incorrect predictions per class.
         plot_confusion_matrix(
             labels_validation,
             predicted_labels,
@@ -90,9 +107,11 @@ def train_baseline_classification(
             output_path=outputs_dir / f"cm_{name}_baseline.png",
         )
 
+        # Save each fitted baseline separately so it can be inspected or reused.
         if save_artifacts:
             joblib.dump(model, artifacts_dir / f"model_classification_{name}_baseline.joblib")
 
+    # Present model scores as a table and keep a CSV copy for later evaluation.
     report_df = format_metrics_table(results)
     print("\n--- Baseline Validation Performance ---")
     print(report_df.to_string())

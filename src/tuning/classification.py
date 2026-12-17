@@ -24,6 +24,9 @@ from src.preprocessing.pipeline import build_preprocessor
 from src.preprocessing.splits import split_classification
 
 def objective(trial, model_name, X, y, random_seed):
+    """Build one suggested model and score it on folds of the training split."""
+    # Optuna supplies candidate parameter values; the branch selects which
+    # classifier and parameter ranges are appropriate for the current model.
     if model_name == "logistic_regression":
         c = trial.suggest_float("C", 1e-3, 10.0, log=True)
         solver = trial.suggest_categorical("solver", ["lbfgs", "saga"])
@@ -58,6 +61,8 @@ def objective(trial, model_name, X, y, random_seed):
     else:
         raise ValueError(f"Unknown model: {model_name}")
 
+    # Average F1 across three folds. F1 balances precision and recall and is the
+    # score Optuna will try to maximize for each candidate configuration.
     score = cross_val_score(model, X, y, n_jobs=-1, cv=3, scoring="f1").mean()
     return score
 
@@ -66,9 +71,12 @@ def tune_classification(
     config: Optional[Dict[str, Any]] = None,
     n_trials: Optional[int] = None,
 ) -> pd.DataFrame:
-    """Tune all baseline classifiers and return a comparison report."""
+    """Search for better classifier settings and report validation performance."""
+    # Prevent accidentally running this classification-only workflow for another task.
     if task != "classification":
         raise ValueError(f"Tuning called for task: {task}")
+
+    # Load shared configuration and the cleaned dataset used by the project.
     if config is None:
         config = load_config()
 
@@ -76,8 +84,11 @@ def tune_classification(
     cleaned_data_path = config["cleaned_data_path"]
     data = pd.read_csv(cleaned_data_path)
 
+    # Tune and compare using train/validation data only; reserve test data for the
+    # final evaluation step after the best model has been selected.
     X_train, X_val, _, y_train, y_val, _ = split_classification(data, config)
 
+    # Fit preprocessing on the training data and reuse it for validation data.
     preprocessor = build_preprocessor("classification", config)
     X_train_trans = preprocessor.fit_transform(X_train)
     X_val_trans = preprocessor.transform(X_val)
@@ -91,16 +102,18 @@ def tune_classification(
     artifacts_dir.mkdir(parents=True, exist_ok=True)
     outputs_dir.mkdir(parents=True, exist_ok=True)
 
+    # Tune each classifier independently so each gets its own best parameter set.
     for name in models.keys():
         print(f"Tuning model: {name}...")
-        # Reduce dataset for faster tuning demonstration if needed, 
-        # but here we just use few trials.
+        # Use a small default search budget, or the explicitly requested number.
         if n_trials is not None:
             n_trials_to_run = n_trials
         else:
             n_trials_to_run = 5 if name in ["random_forest", "xgboost"] else 10
+        # A seeded sampler makes the search repeatable between runs.
         sampler = optuna.samplers.TPESampler(seed=random_seed)
         study = optuna.create_study(direction="maximize", sampler=sampler)
+        # Each trial calls objective() to train on folds and return its average F1.
         study.optimize(
             lambda trial: objective(trial, name, X_train_trans, y_train, random_seed),
             n_trials=n_trials_to_run,
@@ -113,7 +126,8 @@ def tune_classification(
             "best_params": study.best_params,
         }
 
-        # Train best model
+        # Recreate the selected model using its best settings, then fit it on the
+        # complete training split before checking it against validation rows.
         if name == "logistic_regression":
             best_model = LogisticRegression(**study.best_params, max_iter=1000, random_state=random_seed)
         elif name == "random_forest":
@@ -125,11 +139,13 @@ def tune_classification(
         best_model.fit(X_train_trans, y_train)
         fit_seconds = perf_counter() - started
 
+        # Generate class decisions and, where available, probabilities for class 1.
         y_pred = best_model.predict(X_val_trans)
         y_prob = None
         if hasattr(best_model, "predict_proba"):
             y_prob = best_model.predict_proba(X_val_trans)[:, 1]
 
+        # Keep validation metrics so this model can be compared with baselines.
         metrics = compute_classification_metrics(y_val, y_pred, y_prob)
         metrics["cv_f1"] = float(study.best_value)
         metrics["fit_seconds"] = fit_seconds
@@ -149,8 +165,10 @@ def tune_classification(
                 output_dir=outputs_dir,
             )
 
+        # Store this tuned model for the later model-selection/test step.
         joblib.dump(best_model, artifacts_dir / f"model_classification_{name}_tuned.joblib")
 
+    # Save a readable score table and the best settings found for each classifier.
     report_df = format_metrics_table(results)
     print("\n--- Tuned Validation Performance ---")
     print(report_df.to_string())
