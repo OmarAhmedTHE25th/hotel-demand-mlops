@@ -11,7 +11,8 @@ import pandas as pd
 from src.regression.train import train_regression, tune_regression
 from src.regression.models import REGRESSION_MODELS
 from src.classification.train import train_baseline_classification
-from src.clustering.train import train_baseline_clustering
+from src.clustering.models import CLUSTERING_ALGORITHMS
+from src.clustering.train import optimize_clustering, train_baseline_clustering
 from src.tuning.classification import tune_classification
 from src.data.cleaning import clean_data
 from src.data.eda import run_eda
@@ -309,19 +310,24 @@ def build_parser() -> argparse.ArgumentParser:
     predict_parser.set_defaults(handler=predict_regression)
 
     cluster_parser = subparsers.add_parser(
-        "cluster", help="Run untuned clustering on the cleaned booking population"
+        "cluster", help="Run baseline or optimized clustering on the cleaned booking population"
     )
     cluster_parser.add_argument(
         "--algorithm",
-        choices=("kmeans",),
+        choices=(*CLUSTERING_ALGORITHMS, "all"),
         default="kmeans",
-        help="Clustering algorithm to run",
+        help="Clustering algorithm to run (or 'all')",
     )
     cluster_parser.add_argument(
         "--clusters",
         type=int,
         default=5,
         help="Number of clusters for the untuned baseline",
+    )
+    cluster_parser.add_argument(
+        "--optimize",
+        action="store_true",
+        help="Run baseline vs. unsupervised hyperparameter optimization",
     )
     cluster_parser.set_defaults(handler=train_baseline_clustering)
 
@@ -343,7 +349,10 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     elif args.command == "predict":
         args.handler(args.json_path)
     elif args.command == "cluster":
-        args.handler(algorithm=args.algorithm, n_clusters=args.clusters)
+        if args.optimize:
+            optimize_clustering(algorithm=args.algorithm)
+        else:
+            args.handler(algorithm=args.algorithm, n_clusters=args.clusters)
     else:
         args.handler()
 
