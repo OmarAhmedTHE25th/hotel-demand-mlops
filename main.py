@@ -27,6 +27,8 @@ from src.preprocessing.pipeline import build_preprocessor
 from src.preprocessing.splits import split_classification, split_regression
 from src.classification.select_and_test import evaluate_final_classification
 from src.evaluation.regression_eval import evaluate_regression_test
+from src.inference.predictor import run_prediction_cli
+from src.inference.reporting import show_project_summary
 from src.preprocessing.pipeline import (
     HIGH_CARDINALITY_CATEGORICALS,
     LOW_CARDINALITY_CATEGORICALS,
@@ -138,62 +140,12 @@ def evaluate_dispatcher(task: str, model: str = "all") -> None:
 
 def predict_regression(json_path: Optional[str] = None) -> None:
     """Predict ADR from one raw booking without fitting or modifying a model."""
-    config = load_config()
-    required_features = get_features("regression", config)
-    input_fields = list(REGRESSION_FEATURES)
-    if json_path:
-        payload = json.loads(Path(json_path).read_text(encoding="utf-8"))
-        if not isinstance(payload, dict):
-            raise ValueError("The prediction JSON file must contain one booking object.")
-        missing = [feature for feature in input_fields if feature not in payload]
-        if missing:
-            raise ValueError(f"Prediction JSON is missing fields: {missing}")
-        booking = {feature: payload[feature] for feature in input_fields}
-    else:
-        booking = {}
-        categorical = set(
-            LOW_CARDINALITY_CATEGORICALS + HIGH_CARDINALITY_CATEGORICALS
-        )
-        for feature in input_fields:
-            value = input(f"{feature}: ").strip()
-            if value == "":
-                booking[feature] = np.nan
-            elif feature in categorical:
-                booking[feature] = value
-            else:
-                try:
-                    booking[feature] = float(value)
-                except ValueError as error:
-                    raise ValueError(
-                        f"{feature} must be a number or left blank."
-                    ) from error
+    run_prediction_cli(task="regression", json_path=json_path)
 
-    if not set(required_features).issubset(booking):
-        raise ValueError("Prediction input does not contain all configured model fields.")
-    categorical = set(
-        LOW_CARDINALITY_CATEGORICALS + HIGH_CARDINALITY_CATEGORICALS
-    )
-    for feature in input_fields:
-        value = booking[feature]
-        if value is None or value == "":
-            booking[feature] = np.nan
-        elif feature in categorical:
-            booking[feature] = str(value)
-        else:
-            try:
-                booking[feature] = float(value)
-            except (TypeError, ValueError) as error:
-                raise ValueError(f"{feature} must be a number or null.") from error
 
-    artifact = Path(config.get("artifacts_dir", "artifacts")) / "regression_best.joblib"
-    if not artifact.is_file():
-        raise FileNotFoundError(
-            f"Selected regression pipeline not found: {artifact}. "
-            "Run train and tune before prediction."
-        )
-    pipeline = joblib.load(artifact)
-    prediction = float(pipeline.predict(pd.DataFrame([booking]))[0])
-    print(f"Predicted ADR: {prediction:.2f}")
+def predict_dispatcher(task: str, json_path: Optional[str] = None) -> None:
+    """Run saved-artifact inference for regression, classification, or clustering."""
+    run_prediction_cli(task=task, json_path=json_path)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -295,11 +247,12 @@ def build_parser() -> argparse.ArgumentParser:
     eval_parser.set_defaults(handler=evaluate_dispatcher)
 
     predict_parser = subparsers.add_parser(
-        "predict", help="Predict ADR using the selected saved pipeline"
+        "predict",
+        help="Predict ADR, cancellation, or customer cluster using saved artifacts",
     )
     predict_parser.add_argument(
         "--task",
-        choices=("regression",),
+        choices=("regression", "classification", "clustering"),
         required=True,
         help="Prediction task",
     )
@@ -308,7 +261,19 @@ def build_parser() -> argparse.ArgumentParser:
         dest="json_path",
         help="JSON file containing one raw booking object",
     )
-    predict_parser.set_defaults(handler=predict_regression)
+    predict_parser.set_defaults(handler=predict_dispatcher)
+
+    summary_parser = subparsers.add_parser(
+        "summary",
+        help="Display saved model comparisons, tuning results, test metrics, and artifact status",
+    )
+    summary_parser.add_argument(
+        "--task",
+        choices=("regression", "classification", "clustering", "dim_reduction", "all"),
+        default="all",
+        help="Task summary to display (default: all)",
+    )
+    summary_parser.set_defaults(handler=show_project_summary)
 
     cluster_parser = subparsers.add_parser(
         "cluster", help="Run baseline or optimized clustering on the cleaned booking population"
@@ -366,7 +331,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     elif args.command in {"train", "tune", "evaluate"}:
         args.handler(args.task, args.model)
     elif args.command == "predict":
-        args.handler(args.json_path)
+        args.handler(args.task, args.json_path)
+    elif args.command == "summary":
+        args.handler(task=args.task)
     elif args.command == "cluster":
         if args.optimize:
             optimize_clustering(algorithm=args.algorithm)
