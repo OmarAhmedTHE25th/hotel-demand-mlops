@@ -1,15 +1,17 @@
 import json
+
 import joblib
 import numpy as np
 import pandas as pd
-import pytest
 from sklearn.linear_model import LogisticRegression
+
 from src.classification.evaluate import compute_classification_metrics
 from src.classification.models import get_baseline_models
 from src.classification.select_and_test import evaluate_final_classification
 from src.classification.train import train_baseline_classification
 from src.preprocessing.pipeline import build_preprocessor
 from src.tuning.classification import tune_classification
+
 
 def test_compute_classification_metrics_standard():
     y_true = np.array([0, 0, 1, 1])
