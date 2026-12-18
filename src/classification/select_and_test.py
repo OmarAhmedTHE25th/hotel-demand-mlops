@@ -51,24 +51,24 @@ def evaluate_final_classification(config: Optional[Dict[str, Any]] = None) -> pd
     # used to choose or fit the candidate model.
     cleaned_data_path = config["cleaned_data_path"]
     data = pd.read_csv(cleaned_data_path)
-    _, _, features_test, _, _, labels_test = split_classification(data, config)
+    _, _, test_features, _, _, test_labels = split_classification(data, config)
 
     # Load the exact preprocessing steps and candidate model saved during training.
     preprocessor = joblib.load(artifacts_dir / "preprocessor_classification.joblib")
     best_model = joblib.load(artifacts_dir / f"model_classification_{best_model_name}.joblib")
 
     # Apply training-time preprocessing, then make final test-set predictions.
-    features_test_transformed = preprocessor.transform(features_test)
-    predicted_labels = best_model.predict(features_test_transformed)
+    transformed_test_features = preprocessor.transform(test_features)
+    predicted_labels = best_model.predict(transformed_test_features)
     positive_class_probabilities = (
-        best_model.predict_proba(features_test_transformed)[:, 1]
+        best_model.predict_proba(transformed_test_features)[:, 1]
         if hasattr(best_model, "predict_proba")
         else None
     )
 
     # Report the final test scores separately from validation scores.
     test_metrics = compute_classification_metrics(
-        labels_test, predicted_labels, positive_class_probabilities
+        test_labels, predicted_labels, positive_class_probabilities
     )
     test_df = format_metrics_table({f"{best_model_name}_final_test": test_metrics})
 
@@ -78,14 +78,14 @@ def evaluate_final_classification(config: Optional[Dict[str, Any]] = None) -> pd
 
     # Save visual diagnostics to help inspect the model's test-set errors.
     plot_confusion_matrix(
-        labels_test,
+        test_labels,
         predicted_labels,
         model_name=f"{best_model_name}_test",
         output_path=outputs_dir / f"cm_{best_model_name}_test.png",
     )
     if positive_class_probabilities is not None:
         plot_roc_pr_curves(
-            labels_test,
+            test_labels,
             positive_class_probabilities,
             model_name=f"{best_model_name}_test",
             output_dir=outputs_dir,

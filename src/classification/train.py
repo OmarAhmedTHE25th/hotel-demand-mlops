@@ -38,15 +38,15 @@ def train_baseline_classification(
     data = pd.read_csv(cleaned_data_path)
 
     # Keep the test split out of baseline training and model comparisons.
-    features_train, features_validation, _, labels_train, labels_validation, _ = (
+    training_features, validation_features, _, training_labels, validation_labels, _ = (
         split_classification(data, config)
     )
 
     # Learn preprocessing rules from training rows only, then apply those same
     # rules to validation rows so information from validation cannot leak in.
     preprocessor = build_preprocessor("classification", config)
-    features_train_transformed = preprocessor.fit_transform(features_train)
-    features_validation_transformed = preprocessor.transform(features_validation)
+    transformed_training_features = preprocessor.fit_transform(training_features)
+    transformed_validation_features = preprocessor.transform(validation_features)
 
     # Start with untuned models so their results can later be compared with tuned ones.
     models = get_baseline_models(random_seed=random_seed)
@@ -69,8 +69,8 @@ def train_baseline_classification(
         cv_f1 = float(
             cross_val_score(
                 clone(model),
-                features_train_transformed,
-                labels_train,
+                transformed_training_features,
+                training_labels,
                 cv=3,
                 scoring="f1",
                 n_jobs=-1,
@@ -79,22 +79,22 @@ def train_baseline_classification(
 
         # Fit on all training rows and record how long the fit takes.
         started = perf_counter()
-        model.fit(features_train_transformed, labels_train)
+        model.fit(transformed_training_features, training_labels)
         fit_seconds = perf_counter() - started
 
         # Check the model against held-out validation rows, not the training rows.
-        predicted_labels = model.predict(features_validation_transformed)
+        predicted_labels = model.predict(transformed_validation_features)
         positive_class_probabilities = None
         if hasattr(model, "predict_proba"):
             #     0                 1
             # [prob negative][prob positive]
             positive_class_probabilities = model.predict_proba(
-                features_validation_transformed
+                transformed_validation_features
             )[:, 1]
 
         # Save the validation scores together with the cross-validation score.
         metrics = compute_classification_metrics(
-            labels_validation, predicted_labels, positive_class_probabilities
+            validation_labels, predicted_labels, positive_class_probabilities
         )
         metrics["cv_f1"] = cv_f1
         metrics["fit_seconds"] = fit_seconds
@@ -102,7 +102,7 @@ def train_baseline_classification(
 
         # A confusion matrix counts correct and incorrect predictions per class.
         plot_confusion_matrix(
-            labels_validation,
+            validation_labels,
             predicted_labels,
             model_name=f"{name}_baseline",
             output_path=outputs_dir / f"cm_{name}_baseline.png",

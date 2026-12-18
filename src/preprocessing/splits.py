@@ -88,9 +88,14 @@ def _make_splits(
     )
 
     print(f"{task.title()} split shapes:")
-    print(f"  features_train: {X_train.shape}, labels_train: {y_train.shape}")
-    print(f"  features_val:   {X_val.shape}, labels_val:   {y_val.shape}")
-    print(f"  features_test:  {X_test.shape}, labels_test:  {y_test.shape}")
+    if task == "classification":
+        print(f"  training features:   {X_train.shape}, training labels:   {y_train.shape}")
+        print(f"  validation features: {X_val.shape}, validation labels: {y_val.shape}")
+        print(f"  test features:       {X_test.shape}, test labels:       {y_test.shape}")
+    else:
+        print(f"  features_train: {X_train.shape}, labels_train: {y_train.shape}")
+        print(f"  features_val:   {X_val.shape}, labels_val:   {y_val.shape}")
+        print(f"  features_test:  {X_test.shape}, labels_test:  {y_test.shape}")
     print(f"Split row positions saved to: {indices_path}")
 
     if task == "classification":

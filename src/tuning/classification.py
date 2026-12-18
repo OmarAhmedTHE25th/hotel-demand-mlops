@@ -23,7 +23,7 @@ from src.data.loader import load_config
 from src.preprocessing.pipeline import build_preprocessor
 from src.preprocessing.splits import split_classification
 
-def objective(trial, model_name, features, labels, random_seed):
+def objective(trial, model_name, training_features, training_labels, random_seed):
     """Build one suggested model and score it on folds of the training split."""
     # Optuna supplies candidate parameter values; the branch selects which
     # classifier and parameter ranges are appropriate for the current model.
@@ -64,7 +64,7 @@ def objective(trial, model_name, features, labels, random_seed):
     # Average F1 across three folds. F1 balances precision and recall and is the
     # score Optuna will try to maximize for each candidate configuration.
     score = cross_val_score(
-        model, features, labels, n_jobs=-1, cv=3, scoring="f1"
+        model, training_features, training_labels, n_jobs=-1, cv=3, scoring="f1"
     ).mean()
     return score
 
@@ -89,18 +89,18 @@ def tune_classification(
     # Tune and compare using train/validation data only; reserve test data for the
     # final evaluation step after the best model has been selected.
     (
-        features_train,
-        features_validation,
+        training_features,
+        validation_features,
         _,
-        labels_train,
-        labels_validation,
+        training_labels,
+        validation_labels,
         _,
     ) = split_classification(data, config)
 
     # Fit preprocessing on the training data and reuse it for validation data.
     preprocessor = build_preprocessor("classification", config)
-    features_train_transformed = preprocessor.fit_transform(features_train)
-    features_validation_transformed = preprocessor.transform(features_validation)
+    transformed_training_features = preprocessor.fit_transform(training_features)
+    transformed_validation_features = preprocessor.transform(validation_features)
 
     models = get_baseline_models(random_seed=random_seed)
     results = {}
@@ -127,8 +127,8 @@ def tune_classification(
             lambda trial: objective(
                 trial,
                 name,
-                features_train_transformed,
-                labels_train,
+                transformed_training_features,
+                training_labels,
                 random_seed,
             ),
             n_trials=n_trials_to_run,
@@ -153,34 +153,34 @@ def tune_classification(
             raise ValueError(f"Unsupported classification model: {name}")
 
         started = perf_counter()
-        best_model.fit(features_train_transformed, labels_train)
+        best_model.fit(transformed_training_features, training_labels)
         fit_seconds = perf_counter() - started
 
         # Generate class decisions and, where available, probabilities for class 1.
-        predicted_labels = best_model.predict(features_validation_transformed)
+        predicted_labels = best_model.predict(transformed_validation_features)
         positive_class_probabilities = None
         if hasattr(best_model, "predict_proba"):
             positive_class_probabilities = best_model.predict_proba(
-                features_validation_transformed
+                transformed_validation_features
             )[:, 1]
 
         # Keep validation metrics so this model can be compared with baselines.
         metrics = compute_classification_metrics(
-            labels_validation, predicted_labels, positive_class_probabilities
+            validation_labels, predicted_labels, positive_class_probabilities
         )
         metrics["cv_f1"] = float(study.best_value)
         metrics["fit_seconds"] = fit_seconds
         results[f"{name}_tuned"] = metrics
 
         plot_confusion_matrix(
-            labels_validation,
+            validation_labels,
             predicted_labels,
             model_name=f"{name}_tuned",
             output_path=outputs_dir / f"cm_{name}_tuned.png",
         )
         if positive_class_probabilities is not None:
             plot_roc_pr_curves(
-                labels_validation,
+                validation_labels,
                 positive_class_probabilities,
                 model_name=f"{name}_tuned",
                 output_dir=outputs_dir,
