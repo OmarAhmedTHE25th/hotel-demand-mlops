@@ -30,6 +30,7 @@ class HotelDemandGUI:
         self._build_ui()
 
     def _build_ui(self) -> None:
+        """Initializes UI layout, control panels, and command output stream"""
         container = ttk.Frame(self.root, padding=10)
         container.pack(fill=tk.BOTH, expand=True)
 
@@ -220,6 +221,7 @@ class HotelDemandGUI:
         status_bar.pack(side=tk.BOTTOM, fill=tk.X)
 
     def _add_cmd_button(self, parent: ttk.Widget, label: str, args_or_fn) -> ttk.Button:
+        """Creates command button; registers click handler for execution"""
         def on_click() -> None:
             cli_args = args_or_fn() if callable(args_or_fn) else list(args_or_fn)
             self.run_cli_command(cli_args)

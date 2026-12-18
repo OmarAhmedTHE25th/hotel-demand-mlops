@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from pandas import Series
 from sklearn.model_selection import train_test_split
 
 from src.data.cleaning import regression_filter
@@ -28,7 +29,7 @@ def _make_splits(
     task: str,
     target: str,
     stratify: bool,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.Series]:
+) -> tuple[Series[Any], Series[Any], Series[Any], Series[Any], Series[Any], Series[Any]]:
     """Split row positions while retaining the source dataframe indices."""
     val_size, test_size, random_seed = _validate_split_sizes(config)
     positions = pd.RangeIndex(len(df)).to_numpy()
@@ -57,7 +58,7 @@ def _make_splits(
     if missing_columns:
         raise ValueError(f"Dataframe is missing required columns: {missing_columns}")
 
-    def select(positions_to_select: Any) -> tuple[pd.DataFrame, pd.Series]:
+    def select(positions_to_select: Any) -> tuple[Series[Any], Series[Any]]:
         """Return one split's feature frame and target series."""
         selected = df.iloc[positions_to_select]
         return selected.loc[:, features].copy(), selected.loc[:, target].copy()
@@ -87,28 +88,28 @@ def _make_splits(
     )
 
     print(f"{task.title()} split shapes:")
-    print(f"  X_train: {X_train.shape}, y_train: {y_train.shape}")
-    print(f"  X_val:   {X_val.shape}, y_val:   {y_val.shape}")
-    print(f"  X_test:  {X_test.shape}, y_test:  {y_test.shape}")
+    print(f"  features_train: {X_train.shape}, labels_train: {y_train.shape}")
+    print(f"  features_val:   {X_val.shape}, labels_val:   {y_val.shape}")
+    print(f"  features_test:  {X_test.shape}, labels_test:  {y_test.shape}")
     print(f"Split row positions saved to: {indices_path}")
 
     if task == "classification":
-        for split_name, y_split in (
+        for split_name, split_labels in (
             ("train", y_train),
             ("val", y_val),
             ("test", y_test),
         ):
             print(f"{split_name} IsCanceled distribution:")
-            print(y_split.value_counts(normalize=True).sort_index())
+            print(split_labels.value_counts(normalize=True).sort_index())
     else:
-        for split_name, y_split in (
+        for split_name, split_labels in (
             ("train", y_train),
             ("val", y_val),
             ("test", y_test),
         ):
             print(
                 f"{split_name} ADR mean/std: "
-                f"{y_split.mean():.4f} / {y_split.std():.4f}"
+                f"{split_labels.mean():.4f} / {split_labels.std():.4f}"
             )
 
     return X_train, X_val, X_test, y_train, y_val, y_test
@@ -116,7 +117,7 @@ def _make_splits(
 
 def split_classification(
     df: pd.DataFrame, config: dict[str, Any]
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.Series]:
+) -> tuple[Series[Any], Series[Any], Series[Any], Series[Any], Series[Any], Series[Any]]:
     """Create reproducible stratified 70/15/15 splits.
 
     The test set must not be used for tuning or model selection.
@@ -132,7 +133,7 @@ def split_classification(
 
 def split_regression(
     df: pd.DataFrame, config: dict[str, Any]
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.Series]:
+) -> tuple[Series[Any], Series[Any], Series[Any], Series[Any], Series[Any], Series[Any]]:
     """ADR-filter then create reproducible random 70/15/15 splits.
 
     The test set must not be used for tuning or model selection.

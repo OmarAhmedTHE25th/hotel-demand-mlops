@@ -29,11 +29,11 @@
 
 Three distinct model families (including two ensemble/boosting families, satisfying Sections 8 and 11) were evaluated under identical preprocessing (`88` features) and random seed (`42`):
 
-| Model Family | Baseline Implementation (`src/classification/models.py`) | Key Baseline Hyperparameters |
-|---|---|---|
-| **Logistic Regression** | `sklearn.linear_model.LogisticRegression` | `C=1.0`, `solver="lbfgs"`, `max_iter=1000`, `random_state=42` |
-| **Random Forest** | `sklearn.ensemble.RandomForestClassifier` | `n_estimators=100`, `max_depth=None`, `min_samples_split=2`, `random_state=42`, `n_jobs=-1` |
-| **XGBoost** | `xgboost.XGBClassifier` | `n_estimators=100`, `max_depth=6` (default), `learning_rate=0.3` (default), `subsample=1.0`, `eval_metric="logloss"`, `random_state=42`, `n_jobs=-1` |
+| Model Family            | Baseline Implementation (`src/classification/models.py`) | Key Baseline Hyperparameters                                                                                                                         |
+|-------------------------|----------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Logistic Regression** | `sklearn.linear_model.LogisticRegression`                | `C=1.0`, `solver="lbfgs"`, `max_iter=1000`, `random_state=42`                                                                                        |
+| **Random Forest**       | `sklearn.ensemble.RandomForestClassifier`                | `n_estimators=100`, `max_depth=None`, `min_samples_split=2`, `random_state=42`, `n_jobs=-1`                                                          |
+| **XGBoost**             | `xgboost.XGBClassifier`                                  | `n_estimators=100`, `max_depth=6` (default), `learning_rate=0.3` (default), `subsample=1.0`, `eval_metric="logloss"`, `random_state=42`, `n_jobs=-1` |
 
 ---
 
@@ -43,17 +43,17 @@ Hyperparameter tuning is implemented in [`src/tuning/classification.py`](../src/
 
 #### Search Spaces
 
-| Model | Hyperparameter | Search Range / Space | Scale / Type | Optuna Trials |
-|---|---|---|---|---:|
-| **Logistic Regression** | `C` | `[1e-3, 10.0]` | Log-uniform float | 10 |
-| | `solver` | `{"lbfgs", "saga"}` | Categorical | |
-| **Random Forest** | `n_estimators` | `[100, 500]` | Uniform integer | 5 |
-| | `max_depth` | `[5, 30]` | Uniform integer | |
-| | `min_samples_split` | `[2, 20]` | Uniform integer | |
-| **XGBoost** | `n_estimators` | `[100, 500]` | Uniform integer | 5 |
-| | `max_depth` | `[3, 10]` | Uniform integer | |
-| | `learning_rate` | `[0.01, 0.3]` | Log-uniform float | |
-| | `subsample` | `[0.5, 1.0]` | Uniform float | |
+| Model                   | Hyperparameter      | Search Range / Space | Scale / Type      | Optuna Trials |
+|-------------------------|---------------------|----------------------|-------------------|--------------:|
+| **Logistic Regression** | `C`                 | `[1e-3, 10.0]`       | Log-uniform float |            10 |
+|                         | `solver`            | `{"lbfgs", "saga"}`  | Categorical       |               |
+| **Random Forest**       | `n_estimators`      | `[100, 500]`         | Uniform integer   |             5 |
+|                         | `max_depth`         | `[5, 30]`            | Uniform integer   |               |
+|                         | `min_samples_split` | `[2, 20]`            | Uniform integer   |               |
+| **XGBoost**             | `n_estimators`      | `[100, 500]`         | Uniform integer   |             5 |
+|                         | `max_depth`         | `[3, 10]`            | Uniform integer   |               |
+|                         | `learning_rate`     | `[0.01, 0.3]`        | Log-uniform float |               |
+|                         | `subsample`         | `[0.5, 1.0]`         | Uniform float     |               |
 
 #### Rationale: Why `f1` for Tuning and `roc_auc` for Final Selection
 
@@ -64,11 +64,11 @@ Hyperparameter tuning is implemented in [`src/tuning/classification.py`](../src/
 
 Stored in [`outputs/classification/classification_best_params.json`](../outputs/classification/classification_best_params.json):
 
-| Model | Best 3-Fold CV F1 | Best Hyperparameters |
-|---|---:|---|
-| **Logistic Regression** | `0.5893` | `C=2.1368`, `solver="lbfgs"` (`max_iter=1000`) |
-| **Random Forest** | `0.6682` | `n_estimators=250`, `max_depth=29`, `min_samples_split=15` |
-| **XGBoost** | `0.6767` | `n_estimators=250`, `max_depth=10`, `learning_rate=0.1206`, `subsample=0.7993` |
+| Model                   | Best 3-Fold CV F1 | Best Hyperparameters                                                           |
+|-------------------------|------------------:|--------------------------------------------------------------------------------|
+| **Logistic Regression** |          `0.5893` | `C=2.1368`, `solver="lbfgs"` (`max_iter=1000`)                                 |
+| **Random Forest**       |          `0.6682` | `n_estimators=250`, `max_depth=29`, `min_samples_split=15`                     |
+| **XGBoost**             |          `0.6767` | `n_estimators=250`, `max_depth=10`, `learning_rate=0.1206`, `subsample=0.7993` |
 
 ---
 
@@ -76,14 +76,14 @@ Stored in [`outputs/classification/classification_best_params.json`](../outputs/
 
 All six models (three baselines + three tuned models) were evaluated on the exact same 7,956-row validation split. Results are exported to [`outputs/classification/classification_all_models_comparison.csv`](../outputs/classification/classification_all_models_comparison.csv) and ranked by `["roc_auc", "pr_auc", "f1"]`:
 
-| Rank | Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | 3-Fold CV F1 | Fit Time (s) |
-|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **1** | **`xgboost_tuned`** | **0.8198** | **0.7209** | **0.6579** | **0.6880** | **0.8934** | **0.7860** | **0.6767** | **8.3141** |
-| 2 | `random_forest_tuned` | 0.8203 | 0.7488 | 0.6092 | 0.6719 | 0.8910 | 0.7843 | 0.6682 | 8.6765 |
-| 3 | `xgboost_baseline` | 0.8213 | 0.7285 | 0.6509 | 0.6875 | 0.8892 | 0.7751 | 0.6778 | 0.8207 |
-| 4 | `random_forest_baseline` | 0.8159 | 0.7288 | 0.6217 | 0.6710 | 0.8854 | 0.7708 | 0.6716 | 3.3884 |
-| 5 | `logistic_regression_tuned` | 0.7815 | 0.6724 | 0.5397 | 0.5988 | 0.8415 | 0.6789 | 0.5893 | 1.8056 |
-| 6 | `logistic_regression_baseline` | 0.7824 | 0.6741 | 0.5414 | 0.6005 | 0.8415 | 0.6785 | 0.5886 | 1.9566 |
+|  Rank | Model                          |   Accuracy |  Precision |     Recall |         F1 |    ROC-AUC |     PR-AUC | 3-Fold CV F1 | Fit Time (s) |
+|------:|--------------------------------|-----------:|-----------:|-----------:|-----------:|-----------:|-----------:|-------------:|-------------:|
+| **1** | **`xgboost_tuned`**            | **0.8198** | **0.7209** | **0.6579** | **0.6880** | **0.8934** | **0.7860** |   **0.6767** |   **8.3141** |
+|     2 | `random_forest_tuned`          |     0.8203 |     0.7488 |     0.6092 |     0.6719 |     0.8910 |     0.7843 |       0.6682 |       8.6765 |
+|     3 | `xgboost_baseline`             |     0.8213 |     0.7285 |     0.6509 |     0.6875 |     0.8892 |     0.7751 |       0.6778 |       0.8207 |
+|     4 | `random_forest_baseline`       |     0.8159 |     0.7288 |     0.6217 |     0.6710 |     0.8854 |     0.7708 |       0.6716 |       3.3884 |
+|     5 | `logistic_regression_tuned`    |     0.7815 |     0.6724 |     0.5397 |     0.5988 |     0.8415 |     0.6789 |       0.5893 |       1.8056 |
+|     6 | `logistic_regression_baseline` |     0.7824 |     0.6741 |     0.5414 |     0.6005 |     0.8415 |     0.6785 |       0.5886 |       1.9566 |
 
 #### Key Observations
 
@@ -105,9 +105,9 @@ Based on the highest validation **ROC-AUC (`0.8934`)**, **PR-AUC (`0.7860`)**, a
 
 A single blind evaluation was then executed on the held-out 7,957-row test split (`outputs/classification/classification_final_test_metrics.csv`):
 
-| Split | Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Validation (`n = 7,956`) | `xgboost_tuned` | 0.8198 | 0.7209 | 0.6579 | 0.6880 | 0.8934 | 0.7860 |
+| Split                        | Model               |   Accuracy |  Precision |     Recall |         F1 |    ROC-AUC |     PR-AUC |
+|------------------------------|---------------------|-----------:|-----------:|-----------:|-----------:|-----------:|-----------:|
+| Validation (`n = 7,956`)     | `xgboost_tuned`     |     0.8198 |     0.7209 |     0.6579 |     0.6880 |     0.8934 |     0.7860 |
 | **Final Test (`n = 7,957`)** | **`xgboost_tuned`** | **0.8230** | **0.7316** | **0.6543** | **0.6908** | **0.8892** | **0.7877** |
 
 #### Test-Set Interpretation
