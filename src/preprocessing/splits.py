@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from pandas import Series
 from sklearn.model_selection import train_test_split
 
 from src.data.cleaning import regression_filter
@@ -29,7 +28,7 @@ def _make_splits(
     task: str,
     target: str,
     stratify: bool,
-) -> tuple[Series[Any], Series[Any], Series[Any], Series[Any], Series[Any], Series[Any]]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.Series]:
     """Split row positions while retaining the source dataframe indices."""
     val_size, test_size, random_seed = _validate_split_sizes(config)
     positions = pd.RangeIndex(len(df)).to_numpy()
@@ -58,7 +57,7 @@ def _make_splits(
     if missing_columns:
         raise ValueError(f"Dataframe is missing required columns: {missing_columns}")
 
-    def select(positions_to_select: Any) -> tuple[Series[Any], Series[Any]]:
+    def select(positions_to_select: Any) -> tuple[pd.DataFrame, pd.Series]:
         """Return one split's feature frame and target series."""
         selected = df.iloc[positions_to_select]
         return selected.loc[:, features].copy(), selected.loc[:, target].copy()
@@ -122,7 +121,7 @@ def _make_splits(
 
 def split_classification(
     df: pd.DataFrame, config: dict[str, Any]
-) -> tuple[Series[Any], Series[Any], Series[Any], Series[Any], Series[Any], Series[Any]]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.Series]:
     """Create reproducible stratified 70/15/15 splits.
 
     The test set must not be used for tuning or model selection.
@@ -138,7 +137,7 @@ def split_classification(
 
 def split_regression(
     df: pd.DataFrame, config: dict[str, Any]
-) -> tuple[Series[Any], Series[Any], Series[Any], Series[Any], Series[Any], Series[Any]]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, pd.Series]:
     """ADR-filter then create reproducible random 70/15/15 splits.
 
     The test set must not be used for tuning or model selection.
